@@ -9,13 +9,27 @@ from googleapiclient.discovery import build
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
 
+# token.json dan credentials.json dicari di folder file ini,
+# jadi bot bisa dijalankan dari folder mana pun.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TOKEN_PATH = os.path.join(BASE_DIR, "token.json")
+CREDENTIALS_PATH = os.path.join(BASE_DIR, "credentials.json")
+
+# Service Google dibuat sekali lalu dipakai ulang.
+_service = None
+
 
 def get_calendar_service():
+    global _service
+
+    if _service is not None:
+        return _service
+
     creds = None
 
-    if os.path.exists("token.json"):
+    if os.path.exists(TOKEN_PATH):
         creds = Credentials.from_authorized_user_file(
-            "token.json",
+            TOKEN_PATH,
             SCOPES
         )
 
@@ -25,22 +39,22 @@ def get_calendar_service():
 
         else:
             flow = InstalledAppFlow.from_client_secrets_file(
-                "credentials.json",
+                CREDENTIALS_PATH,
                 SCOPES
             )
 
             creds = flow.run_local_server(port=0)
 
-        with open("token.json", "w") as token:
+        with open(TOKEN_PATH, "w") as token:
             token.write(creds.to_json())
 
-    service = build(
+    _service = build(
         "calendar",
         "v3",
         credentials=creds
     )
 
-    return service
+    return _service
 
 def create_event(title, date, start_time, duration_minutes):
     service = get_calendar_service()

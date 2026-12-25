@@ -1,4 +1,5 @@
 import os
+import asyncio
 import re
 import logging
 from datetime import datetime, timedelta
@@ -48,6 +49,32 @@ logger = logging.getLogger(__name__)
 
 # httpx nulis URL request lengkap (termasuk token bot) ke log, jadi didiemin
 logging.getLogger("httpx").setLevel(logging.WARNING)
+
+# Google Calendar API itu sinkron (nunggu sampai selesai). Biar bot nggak
+# nge-freeze, dijalankan di thread terpisah. Lock bikin panggilannya antre
+# satu-satu, jadi aman dipakai bareng service Google yang di-cache.
+calendar_lock = asyncio.Lock()
+
+
+async def run_calendar(func, *args, **kwargs):
+    async with calendar_lock:
+        return await asyncio.to_thread(func, *args, **kwargs)
+
+
+# Semua "ingatan" bot soal pertanyaan lanjutan yang lagi jalan.
+PENDING_KEYS = [
+    "incomplete_create",
+    "missing_field",
+    "ambiguous_create",
+    "ambiguous_update",
+    "pending_event",
+    "suggested_event",
+]
+
+
+def clear_pending(context):
+    for key in PENDING_KEYS:
+        context.user_data.pop(key, None)
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 ALLOWED_USER_IDS = {
@@ -214,7 +241,8 @@ async def create_calendar_event_from_data(
     Termasuk conflict detection.
     """
 
-    conflicts = check_conflict(
+    conflicts = await run_calendar(
+        check_conflict,
         date_str=data["date"],
         start_time=data["start_time"],
         duration_minutes=data[
@@ -250,7 +278,8 @@ async def create_calendar_event_from_data(
         return
 
     try:
-        create_event(
+        await run_calendar(
+            create_event,
             title=data["title"],
             date=data["date"],
             start_time=data[
@@ -452,12 +481,15 @@ async def schedule_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
 ):
+    clear_pending(context)
+
     tomorrow = (
         now_jakarta()
         + timedelta(days=1)
     ).date().isoformat()
 
-    events = get_events_for_date(
+    events = await run_calendar(
+        get_events_for_date,
         tomorrow
     )
 
@@ -488,7 +520,8 @@ async def schedule_command(
 async def process_update_request(update, request):
     """Pindahin jadwal sesuai request. Dipakai oleh dua alur UPDATE."""
 
-    matches = find_events_by_title(
+    matches = await run_calendar(
+        find_events_by_title,
         date_str=request["date"],
         title_query=request["title"]
     )
@@ -531,7 +564,8 @@ async def process_update_request(update, request):
         ).total_seconds() / 60
     )
 
-    conflicts = check_conflict(
+    conflicts = await run_calendar(
+        check_conflict,
         date_str=request["date"],
         start_time=request["new_time"],
         duration_minutes=duration_minutes,
@@ -550,7 +584,8 @@ async def process_update_request(update, request):
         return
 
     try:
-        update_event(
+        await run_calendar(
+            update_event,
             event_id=event["id"],
             date_str=request["date"],
             start_time=request["new_time"],
@@ -599,6 +634,15 @@ async def reply_message(
     intent = interpretation[
         "intent"
     ]
+
+    # Kalau user jelas-jelas minta hal lain (pindah, hapus, atau lihat
+    # jadwal), pertanyaan lanjutan yang masih nyangkut dibuang dulu.
+    if intent in (
+        "UPDATE_EVENT",
+        "DELETE_EVENT",
+        "READ_SCHEDULE",
+    ):
+        clear_pending(context)
 
     # ==================================================
     # INCOMPLETE CREATE FOLLOW-UP
@@ -919,7 +963,8 @@ async def reply_message(
             or "ga bentrok jam berapa" in text
         )
     ):
-        suggestion = find_next_available_slot(
+        suggestion = await run_calendar(
+            find_next_available_slot,
             date_str=pending_event[
                 "date"
             ],
@@ -983,7 +1028,8 @@ async def reply_message(
         ]
     ):
         try:
-            create_event(
+            await run_calendar(
+                create_event,
                 title=suggested_event[
                     "title"
                 ],
@@ -1148,7 +1194,8 @@ async def reply_message(
             target_date.isoformat()
         )
 
-        matches = find_events_by_title(
+        matches = await run_calendar(
+            find_events_by_title,
             date_str=date_str,
             title_query=title_query
         )
@@ -1185,7 +1232,8 @@ async def reply_message(
         event = matches[0]
 
         try:
-            delete_event(
+            await run_calendar(
+                delete_event,
                 event["id"]
             )
 
@@ -1227,7 +1275,8 @@ async def reply_message(
             target_date.isoformat()
         )
 
-        events = get_events_for_date(
+        events = await run_calendar(
+            get_events_for_date,
             date_str
         )
 
@@ -1333,15 +1382,7 @@ async def cancel_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
 ):
-    for key in [
-        "incomplete_create",
-        "missing_field",
-        "ambiguous_create",
-        "ambiguous_update",
-        "pending_event",
-        "suggested_event",
-    ]:
-        context.user_data.pop(key, None)
+    clear_pending(context)
 
     await update.message.reply_text(
         "Oke, dibatalin bro 👍 "

@@ -120,7 +120,7 @@ def detect_intent(text: str):
         r"\bjadwal gue\b",
         r"\bcek jadwal\b",
         r"\blihat jadwal\b",
-        r"\blihat jadwal\b",
+        r"^jadwal (hari ini|besok|lusa|minggu depan)$",
 
         # Ada apa
         r"\bada jadwal apa\b",
