@@ -15,6 +15,7 @@ from calendar_service import (
 from dotenv import load_dotenv
 from nlp import interpret_message
 from parser import (
+    JAM_BIASA_RE,
     parse_date_reference,
     parse_time_reference,
     parse_duration,
@@ -397,16 +398,7 @@ def parse_update_request(text: str):
     )
 
     # jam 7 / jam 7 malam / jam 19:30
-    title_query = re.sub(
-        (
-            r"jam\s+\d{1,2}"
-            r"(?:[:.]\d{2})?"
-            r"(?:-an)?"
-            r"\s*(?:pagi|siang|sore|malam)?"
-        ),
-        "",
-        title_query
-    )
+    title_query = re.sub(JAM_BIASA_RE, "", title_query)
 
     title_query = re.sub(
         r"\s+",

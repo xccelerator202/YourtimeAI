@@ -27,6 +27,16 @@ MONTH_NAMES = {
     "desember": 12,
 }
 
+# Pola "jam 8 malam" / "jam 19:30".
+# (?<!\d) dan (?<!\d\s) artinya: jangan cocok kalau "jam" didahului angka,
+# supaya "1 jam 30 menit" tidak kebaca sebagai "jam 30".
+JAM_BIASA_RE = (
+    r"(?<!\d)(?<!\d\s)jam\s+"
+    r"(\d{1,2})"
+    r"(?:[:.](\d{2}))?"
+    r"(?:-an)?"
+    r"\s*(pagi|siang|sore|malam)?"
+)
 
 # ==================================================
 # DATE PARSER
@@ -53,6 +63,9 @@ def parse_date_reference(text: str):
         return (
             now + timedelta(days=1)
         ).date()
+
+    if "minggu depan" in text:
+        return today + timedelta(days=7)
 
     # =========================
     # DAY NAME
@@ -200,25 +213,20 @@ def parse_date_reference(text: str):
 # TIME PARSER
 # ==================================================
 
-def convert_hour_period(
-    hour,
-    period
-):
-    if (
-        period in [
-            "siang",
-            "sore",
-            "malam",
-        ]
-        and hour < 12
-    ):
-        hour += 12
+def convert_hour_period(hour, period):
+    if period == "pagi":
+        return 0 if hour == 12 else hour
 
-    elif (
-        period == "pagi"
-        and hour == 12
-    ):
-        hour = 0
+    if period == "siang":
+        return hour if hour >= 10 else hour + 12
+
+    if period == "sore":
+        return hour + 12 if hour < 12 else hour
+
+    if period == "malam":
+        if hour == 12:
+            return 0
+        return hour + 12 if hour >= 6 else hour
 
     return hour
 
@@ -257,15 +265,13 @@ def parse_time_reference(text: str):
                 "minute": 30,
             }
 
-        hour = target_hour - 1
+        hour = convert_hour_period(
+            target_hour,
+            period
+        ) - 1
 
         if hour < 0:
             hour = 23
-
-        hour = convert_hour_period(
-            hour,
-            period
-        )
 
         return {
             "time": f"{hour:02d}:30",
@@ -279,18 +285,7 @@ def parse_time_reference(text: str):
     # "jam 8 malam"
     # "jam 8"
     # =========================
-    normal_pattern = (
-        r"jam\s+"
-        r"(\d{1,2})"
-        r"(?:[:.](\d{2}))?"
-        r"(?:-an)?"
-        r"\s*(pagi|siang|sore|malam)?"
-    )
-
-    match = re.search(
-        normal_pattern,
-        text
-    )
+    match = re.search(JAM_BIASA_RE, text)
 
     if match:
         hour = int(
@@ -384,16 +379,7 @@ def parse_duration(text: str):
     )
 
     # "jam 7 malam", "jam 19:30", dll
-    text = re.sub(
-        (
-            r"jam\s+\d{1,2}"
-            r"(?:[:.]\d{2})?"
-            r"(?:-an)?"
-            r"\s*(?:pagi|siang|sore|malam)?"
-        ),
-        "",
-        text
-    )
+    text = re.sub(JAM_BIASA_RE, "", text)
 
     # =========================
     # BARU CARI DURASI
@@ -575,16 +561,7 @@ def parse_schedule(message: str):
     )
 
     # jam biasa
-    title = re.sub(
-        (
-            r"jam\s+\d{1,2}"
-            r"(?:[:.]\d{2})?"
-            r"(?:-an)?"
-            r"\s*(?:pagi|siang|sore|malam)?"
-        ),
-        "",
-        title
-    )
+    title = re.sub(JAM_BIASA_RE, "", title)
 
     # duration
     title = re.sub(
