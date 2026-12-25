@@ -2,6 +2,8 @@
 
 Bot Telegram yang terhubung ke Google Calendar. Cukup ketik jadwal dengan bahasa sehari-hari, bot akan nanya detail yang kurang, lalu langsung membuat event di kalender.
 
+![Demo YourtimeAI](demo.gif)
+
 ## Fitur
 
 - **Bikin jadwal** dari kalimat biasa, misalnya `senin depan jam setengah 8 malam belajar Python 2 jam`.
