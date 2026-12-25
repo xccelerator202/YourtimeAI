@@ -428,9 +428,8 @@ async def help_command(
 
         "/start - Mulai bot\n"
         "/help - Lihat bantuan\n"
-        "/schedule - Lihat jadwal besok\n\n"
-
-            "/cancel - Batalin pertanyaan yang lagi jalan\n"
+        "/schedule - Lihat jadwal besok\n"
+        "/cancel - Batalin pertanyaan yang lagi jalan\n\n"
 
         "Contoh bikin jadwal:\n"
         "\"senin depan jam setengah 8 malam "
@@ -479,6 +478,103 @@ async def schedule_command(
     await update.message.reply_text(
         response
     )
+
+
+# ==================================================
+# PROSES UPDATE (PINDAHIN JADWAL)
+# ==================================================
+
+async def process_update_request(update, request):
+    """Pindahin jadwal sesuai request. Dipakai oleh dua alur UPDATE."""
+
+    matches = find_events_by_title(
+        date_str=request["date"],
+        title_query=request["title"]
+    )
+
+    if not matches:
+        await update.message.reply_text(
+            "❌ Gue nggak nemu jadwal "
+            f"\"{request['title']}\" "
+            f"di tanggal {request['date']}."
+        )
+        return
+
+    if len(matches) > 1:
+        response = (
+            "🤔 Gue nemu beberapa jadwal "
+            "yang mirip bro:\n\n"
+        )
+
+        for index, event in enumerate(matches, start=1):
+            response += f"{index}. {format_event_line(event)}"
+
+        await update.message.reply_text(response)
+        return
+
+    event = matches[0]
+
+    old_start = event["start"].get("dateTime")
+    old_end = event["end"].get("dateTime")
+
+    if not old_start or not old_end:
+        await update.message.reply_text(
+            "Event all-day belum bisa gue pindahin bro."
+        )
+        return
+
+    duration_minutes = int(
+        (
+            datetime.fromisoformat(old_end)
+            - datetime.fromisoformat(old_start)
+        ).total_seconds() / 60
+    )
+
+    conflicts = check_conflict(
+        date_str=request["date"],
+        start_time=request["new_time"],
+        duration_minutes=duration_minutes,
+        exclude_event_id=event["id"]
+    )
+
+    if conflicts:
+        response = "⚠️ Jam barunya bentrok bro!\n\n"
+
+        for conflict in conflicts:
+            response += format_event_line(conflict)
+
+        response += "\nJadwal belum gue pindahin."
+
+        await update.message.reply_text(response)
+        return
+
+    try:
+        update_event(
+            event_id=event["id"],
+            date_str=request["date"],
+            start_time=request["new_time"],
+            duration_minutes=duration_minutes
+        )
+
+        new_start_dt = datetime.fromisoformat(
+            f"{request['date']}T{request['new_time']}"
+        )
+        new_end_dt = new_start_dt + timedelta(minutes=duration_minutes)
+
+        await update.message.reply_text(
+            "🔄 Jadwal berhasil dipindahin!\n\n"
+            f"📌 {event.get('summary', 'Tanpa judul')}\n"
+            f"📅 {request['date']}\n"
+            f"🕐 {new_start_dt.strftime('%H:%M')} - "
+            f"{new_end_dt.strftime('%H:%M')}"
+        )
+
+    except Exception:
+        logger.exception("Calendar update error")
+
+        await update.message.reply_text(
+            "❌ Gagal mindahin jadwal bro."
+        )
 
 
 # ==================================================
@@ -794,160 +890,7 @@ async def reply_message(
 
             request = ambiguous_update
 
-            # lanjut proses UPDATE
-            matches = find_events_by_title(
-                date_str=request["date"],
-                title_query=request["title"]
-            )
-
-            if not matches:
-                await update.message.reply_text(
-                    "❌ Gue nggak nemu jadwal "
-                    f"\"{request['title']}\" "
-                    f"di tanggal "
-                    f"{request['date']}."
-                )
-                return
-
-            if len(matches) > 1:
-                response = (
-                    "🤔 Gue nemu beberapa jadwal "
-                    "yang mirip bro:\n\n"
-                )
-
-                for index, event in enumerate(
-                    matches,
-                    start=1
-                ):
-                    response += (
-                        f"{index}. "
-                        f"{format_event_line(event)}"
-                    )
-
-                await update.message.reply_text(
-                    response
-                )
-                return
-
-            event = matches[0]
-
-            old_start = event[
-                "start"
-            ].get(
-                "dateTime"
-            )
-
-            old_end = event[
-                "end"
-            ].get(
-                "dateTime"
-            )
-
-            if not old_start or not old_end:
-                await update.message.reply_text(
-                    "Event all-day belum bisa "
-                    "gue pindahin bro."
-                )
-                return
-
-            old_start_dt = (
-                datetime.fromisoformat(
-                    old_start
-                )
-            )
-
-            old_end_dt = (
-                datetime.fromisoformat(
-                    old_end
-                )
-            )
-
-            duration_minutes = int(
-                (
-                    old_end_dt
-                    - old_start_dt
-                ).total_seconds()
-                / 60
-            )
-
-            conflicts = check_conflict(
-                date_str=request["date"],
-                start_time=request[
-                    "new_time"
-                ],
-                duration_minutes=
-                    duration_minutes,
-                exclude_event_id=
-                    event["id"]
-            )
-
-            if conflicts:
-                response = (
-                    "⚠️ Jam barunya bentrok bro!\n\n"
-                )
-
-                for conflict in conflicts:
-                    response += format_event_line(
-                        conflict
-                    )
-
-                response += (
-                    "\nJadwal belum gue pindahin."
-                )
-
-                await update.message.reply_text(
-                    response
-                )
-                return
-
-            try:
-                update_event(
-                    event_id=event["id"],
-                    date_str=request[
-                        "date"
-                    ],
-                    start_time=request[
-                        "new_time"
-                    ],
-                    duration_minutes=
-                        duration_minutes
-                )
-
-                new_start_dt = (
-                    datetime.fromisoformat(
-                        f"{request['date']}T"
-                        f"{request['new_time']}"
-                    )
-                )
-
-                new_end_dt = (
-                    new_start_dt
-                    + timedelta(
-                        minutes=
-                            duration_minutes
-                    )
-                )
-
-                await update.message.reply_text(
-                    "🔄 Jadwal berhasil dipindahin!\n\n"
-                    f"📌 "
-                    f"{event.get('summary', 'Tanpa judul')}\n"
-                    f"📅 "
-                    f"{request['date']}\n"
-                    f"🕐 "
-                    f"{new_start_dt.strftime('%H:%M')} - "
-                    f"{new_end_dt.strftime('%H:%M')}"
-                )
-
-            except Exception as error:
-                print(
-                    f"Calendar update error: {error}"
-                )
-
-                await update.message.reply_text(
-                    "❌ Gagal mindahin jadwal bro."
-                )
-
+            await process_update_request(update, request)
             return
 
         await update.message.reply_text(
@@ -1152,155 +1095,7 @@ async def reply_message(
             )
             return
 
-        matches = find_events_by_title(
-            date_str=request["date"],
-            title_query=request["title"]
-        )
-
-        if not matches:
-            await update.message.reply_text(
-                "❌ Gue nggak nemu jadwal "
-                f"\"{request['title']}\" "
-                f"di tanggal "
-                f"{request['date']}."
-            )
-            return
-
-        if len(matches) > 1:
-            response = (
-                "🤔 Gue nemu beberapa jadwal "
-                "yang mirip bro:\n\n"
-            )
-
-            for index, event in enumerate(
-                matches,
-                start=1
-            ):
-                response += (
-                    f"{index}. "
-                    f"{format_event_line(event)}"
-                )
-
-            await update.message.reply_text(
-                response
-            )
-            return
-
-        event = matches[0]
-
-        old_start = event[
-            "start"
-        ].get(
-            "dateTime"
-        )
-
-        old_end = event[
-            "end"
-        ].get(
-            "dateTime"
-        )
-
-        if not old_start or not old_end:
-            await update.message.reply_text(
-                "Event all-day belum bisa "
-                "gue pindahin bro."
-            )
-            return
-
-        old_start_dt = datetime.fromisoformat(
-            old_start
-        )
-
-        old_end_dt = datetime.fromisoformat(
-            old_end
-        )
-
-        duration_minutes = int(
-            (
-                old_end_dt
-                - old_start_dt
-            ).total_seconds()
-            / 60
-        )
-
-        conflicts = check_conflict(
-            date_str=request["date"],
-            start_time=request[
-                "new_time"
-            ],
-            duration_minutes=
-                duration_minutes,
-            exclude_event_id=
-                event["id"]
-        )
-
-        if conflicts:
-            response = (
-                "⚠️ Jam barunya bentrok bro!\n\n"
-            )
-
-            for conflict in conflicts:
-                response += format_event_line(
-                    conflict
-                )
-
-            response += (
-                "\nJadwal belum gue pindahin."
-            )
-
-            await update.message.reply_text(
-                response
-            )
-            return
-
-        try:
-            update_event(
-                event_id=event["id"],
-                date_str=request[
-                    "date"
-                ],
-                start_time=request[
-                    "new_time"
-                ],
-                duration_minutes=
-                    duration_minutes
-            )
-
-            new_start_dt = (
-                datetime.fromisoformat(
-                    f"{request['date']}T"
-                    f"{request['new_time']}"
-                )
-            )
-
-            new_end_dt = (
-                new_start_dt
-                + timedelta(
-                    minutes=
-                        duration_minutes
-                )
-            )
-
-            await update.message.reply_text(
-                "🔄 Jadwal berhasil dipindahin!\n\n"
-                f"📌 "
-                f"{event.get('summary', 'Tanpa judul')}\n"
-                f"📅 "
-                f"{request['date']}\n"
-                f"🕐 "
-                f"{new_start_dt.strftime('%H:%M')} - "
-                f"{new_end_dt.strftime('%H:%M')}"
-            )
-
-        except Exception as error:
-            print(
-                f"Calendar update error: {error}"
-            )
-
-            await update.message.reply_text(
-                "❌ Gagal mindahin jadwal bro."
-            )
-
+        await process_update_request(update, request)
         return
 
     # ==================================================
