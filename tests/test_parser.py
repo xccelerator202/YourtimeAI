@@ -6,8 +6,8 @@ from parser import (
     parse_date_reference,
     parse_duration,
     parse_time_reference,
+    resolve_ambiguous_time,
 )
-
 
 # ---------- JAM ----------
 
@@ -57,3 +57,15 @@ def test_minggu_depan_bukan_hari_minggu():
     assert parse_date_reference("rapat minggu depan") == (
         date.today() + timedelta(days=7)
     )
+
+@pytest.mark.parametrize("hour, minute, period, is_half, expected", [
+    (8, 0, "malam", False, "20:00"),
+    (8, 0, "pagi", False, "08:00"),
+    (8, 30, "malam", False, "20:30"),
+    (8, 30, "pagi", True, "07:30"),
+    (8, 30, "malam", True, "19:30"),
+    (12, 0, "malam", False, "00:00"),
+    (12, 30, "siang", True, "11:30"),
+])
+def test_resolve_ambiguous_time(hour, minute, period, is_half, expected):
+    assert resolve_ambiguous_time(hour, minute, period, is_half) == expected

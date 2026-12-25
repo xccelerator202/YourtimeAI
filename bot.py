@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from nlp import interpret_message
 from parser import (
     JAM_BIASA_RE,
+    resolve_ambiguous_time,
     parse_date_reference,
     parse_time_reference,
     parse_duration,
@@ -114,43 +115,6 @@ def format_duration(duration_minutes):
 
     return " ".join(parts)
 
-
-def resolve_ambiguous_time(
-    hour,
-    minute,
-    period,
-    is_half=False
-):
-    """
-    Mengubah jam ambigu berdasarkan jawaban user.
-
-    Contoh:
-    jam 8 + malam -> 20:00
-    jam 8 + pagi  -> 08:00
-
-    setengah 8 + malam -> 19:30
-    setengah 8 + pagi  -> 07:30
-    """
-
-    if is_half:
-        hour = hour - 1
-
-        if hour < 0:
-            hour = 23
-
-    if period in [
-        "siang",
-        "sore",
-        "malam",
-    ]:
-        if hour < 12:
-            hour += 12
-
-    elif period == "pagi":
-        if hour == 12:
-            hour = 0
-
-    return f"{hour:02d}:{minute:02d}"
 
 
 def get_missing_create_field(data):

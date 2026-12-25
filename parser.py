@@ -230,6 +230,29 @@ def convert_hour_period(hour, period):
 
     return hour
 
+def resolve_ambiguous_time(
+    hour,
+    minute,
+    period,
+    is_half=False
+):
+    """
+    Mengubah jam ambigu berdasarkan jawaban user.
+
+    Contoh:
+    jam 8 + malam -> 20:00
+    jam 8 + pagi  -> 08:00
+    setengah 8 + malam -> 19:30
+    jam 12 + malam -> 00:00
+    """
+
+    hour = convert_hour_period(hour, period)
+
+    if is_half:
+        hour = (hour - 1) % 24
+
+    return f"{hour:02d}:{minute:02d}"
+
 
 def parse_time_reference(text: str):
     text = text.lower().strip()
