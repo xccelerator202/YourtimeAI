@@ -1,5 +1,6 @@
 import os
 import re
+import logging
 from datetime import datetime, timedelta
 
 from calendar_service import (
@@ -38,6 +39,11 @@ from telegram.ext import (
 # ==================================================
 
 load_dotenv()
+logging.basicConfig(
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    level=logging.INFO,
+)
+logger = logging.getLogger(__name__)
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 ALLOWED_USER_IDS = {
@@ -1518,6 +1524,17 @@ async def reply_message(
         data
     )
 
+async def error_handler(update, context):
+    logger.error(
+        "Error saat memproses pesan",
+        exc_info=context.error,
+    )
+
+    if update and getattr(update, "message", None):
+        await update.message.reply_text(
+            "😵 Ada masalah di sisi gua bro. "
+            "Coba lagi nanti ya."
+        )
 
 # ==================================================
 # START APPLICATION
@@ -1547,5 +1564,9 @@ app.add_handler(
         reply_message
     )
 )
+
+app.add_error_handler(error_handler)
+
+print("YourtimeAI is running...")
 
 app.run_polling()
