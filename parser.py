@@ -1,6 +1,13 @@
 import re
 from datetime import datetime, timedelta
 
+from zoneinfo import ZoneInfo
+
+TIMEZONE = ZoneInfo("Asia/Jakarta")
+
+
+def now_jakarta():
+    return datetime.now(TIMEZONE)
 
 DAY_NAMES = {
     "senin": 0,
@@ -45,7 +52,7 @@ JAM_BIASA_RE = (
 def parse_date_reference(text: str):
     text = text.lower().strip()
 
-    now = datetime.now()
+    now = now_jakarta()
     today = now.date()
 
     # =========================

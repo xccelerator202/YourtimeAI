@@ -1,13 +1,15 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
 from parser import (
+    now_jakarta,
     parse_date_reference,
     parse_duration,
     parse_time_reference,
     resolve_ambiguous_time,
 )
+
 
 # ---------- JAM ----------
 
@@ -50,13 +52,18 @@ def test_durasi(text, expected):
 # ---------- TANGGAL ----------
 
 def test_besok():
-    assert parse_date_reference("besok") == date.today() + timedelta(days=1)
+    assert parse_date_reference("besok") == (
+        now_jakarta().date() + timedelta(days=1)
+    )
 
 
 def test_minggu_depan_bukan_hari_minggu():
     assert parse_date_reference("rapat minggu depan") == (
-        date.today() + timedelta(days=7)
+        now_jakarta().date() + timedelta(days=7)
     )
+
+
+# ---------- JAM AMBIGU ----------
 
 @pytest.mark.parametrize("hour, minute, period, is_half, expected", [
     (8, 0, "malam", False, "20:00"),

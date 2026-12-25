@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from nlp import interpret_message
 from parser import (
     JAM_BIASA_RE,
+    now_jakarta,
     resolve_ambiguous_time,
     parse_date_reference,
     parse_time_reference,
@@ -452,7 +453,7 @@ async def schedule_command(
     context: ContextTypes.DEFAULT_TYPE
 ):
     tomorrow = (
-        datetime.now()
+        now_jakarta()
         + timedelta(days=1)
     ).date().isoformat()
 
