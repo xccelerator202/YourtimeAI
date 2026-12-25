@@ -39,12 +39,15 @@ from telegram.ext import (
 # ENV
 # ==================================================
 
-load_dotenv()
+load_dotenv(override=True)
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
+
+# httpx nulis URL request lengkap (termasuk token bot) ke log, jadi didiemin
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 ALLOWED_USER_IDS = {
@@ -274,10 +277,8 @@ async def create_calendar_event_from_data(
             f"{duration_text}"
         )
 
-    except Exception as error:
-        print(
-            f"Calendar error: {error}"
-        )
+    except Exception:
+        logger.exception("Calendar create error")
 
         await update.message.reply_text(
             "❌ Gagal menambahkan jadwal "
@@ -1018,10 +1019,8 @@ async def reply_message(
                 None
             )
 
-        except Exception as error:
-            print(
-                f"Calendar error: {error}"
-            )
+        except Exception:
+            logger.exception("Calendar suggest error")
 
             await update.message.reply_text(
                 "❌ Gagal nambahin jadwal bro."
@@ -1198,10 +1197,8 @@ async def reply_message(
                 f"{date_str}"
             )
 
-        except Exception as error:
-            print(
-                f"Calendar delete error: {error}"
-            )
+        except Exception:
+            logger.exception("Calendar delete error")
 
             await update.message.reply_text(
                 "❌ Gagal menghapus jadwal bro."
@@ -1398,6 +1395,6 @@ app.add_handler(
 
 app.add_error_handler(error_handler)
 
-print("YourtimeAI is running...")
+logger.info("YourtimeAI is running...")
 
 app.run_polling()
