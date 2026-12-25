@@ -38,6 +38,19 @@ from telegram.ext import (
 load_dotenv()
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+ALLOWED_USER_IDS = {
+    int(user_id)
+    for user_id in os.getenv("ALLOWED_USER_IDS", "").split(",")
+    if user_id.strip()
+}
+
+if not ALLOWED_USER_IDS:
+    raise SystemExit(
+        "ALLOWED_USER_IDS belum diisi di .env. "
+        "Bot dihentikan demi keamanan."
+    )
+
+user_filter = filters.User(user_id=ALLOWED_USER_IDS)
 
 
 # ==================================================
@@ -1561,36 +1574,22 @@ app = (
 )
 
 app.add_handler(
-    CommandHandler(
-        "start",
-        start_command
-    )
+    CommandHandler("start", start_command, filters=user_filter)
 )
 
 app.add_handler(
-    CommandHandler(
-        "help",
-        help_command
-    )
+    CommandHandler("help", help_command, filters=user_filter)
 )
 
 app.add_handler(
-    CommandHandler(
-        "schedule",
-        schedule_command
-    )
+    CommandHandler("schedule", schedule_command, filters=user_filter)
 )
 
 app.add_handler(
     MessageHandler(
-        filters.TEXT
-        & ~filters.COMMAND,
+        filters.TEXT & ~filters.COMMAND & user_filter,
         reply_message
     )
-)
-
-print(
-    "YourtimeAI is running..."
 )
 
 app.run_polling()
