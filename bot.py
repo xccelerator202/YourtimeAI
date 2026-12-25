@@ -429,6 +429,8 @@ async def help_command(
         "/help - Lihat bantuan\n"
         "/schedule - Lihat jadwal besok\n\n"
 
+            "/cancel - Batalin pertanyaan yang lagi jalan\n"
+
         "Contoh bikin jadwal:\n"
         "\"senin depan jam setengah 8 malam "
         "belajar Python 2 jam\"\n\n"
@@ -1467,9 +1469,19 @@ async def reply_message(
         "schedule"
     ]
 
-    if not data:
+    nothing_detected = (
+        not data.get("date")
+        and not data.get("start_time")
+        and not data.get("time_ambiguous")
+        and not data.get("duration_minutes")
+    )
+
+    if nothing_detected:
         await update.message.reply_text(
-            "Gue belum ngerti maksudnya bro 😅"
+            "Gue belum ngerti maksudnya bro 😅\n\n"
+            "Coba tulis jadwal kayak gini:\n"
+            "\"besok jam 8 malam belajar Python 2 jam\"\n\n"
+            "Ketik /help buat contoh lainnya."
         )
         return
 
@@ -1524,6 +1536,25 @@ async def reply_message(
         data
     )
 
+async def cancel_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+    for key in [
+        "incomplete_create",
+        "missing_field",
+        "ambiguous_create",
+        "ambiguous_update",
+        "pending_event",
+        "suggested_event",
+    ]:
+        context.user_data.pop(key, None)
+
+    await update.message.reply_text(
+        "Oke, dibatalin bro 👍 "
+        "Kita mulai dari awal ya."
+    )
+
 async def error_handler(update, context):
     logger.error(
         "Error saat memproses pesan",
@@ -1556,6 +1587,10 @@ app.add_handler(
 
 app.add_handler(
     CommandHandler("schedule", schedule_command, filters=user_filter)
+)
+
+app.add_handler(
+    CommandHandler("cancel", cancel_command, filters=user_filter)
 )
 
 app.add_handler(
