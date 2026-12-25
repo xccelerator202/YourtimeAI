@@ -54,7 +54,7 @@ YourtimeAI/
 ### 1. Siapkan proyek
 
 ```powershell
-git clone https://github.com/<username>/YourtimeAI.git
+git clone https://github.com/xccelerator202/YourtimeAI.git
 cd YourtimeAI
 python -m venv .venv
 .venv\Scripts\activate
